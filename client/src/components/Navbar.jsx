@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Plus, RefreshCw } from 'lucide-react';
+import { Activity, AlertTriangle, Loader2, Plus, RefreshCw } from 'lucide-react';
 
 function deriveSystemSummary(services, backendError) {
   if (backendError) {
@@ -40,9 +40,11 @@ export function Navbar({
   services,
   backendError,
   refreshing,
+  pingingAll,
   autoSync,
   onAutoSyncChange,
   onRefresh,
+  onPingAll,
   onOpenAddService,
   onOpenReportIncident,
 }) {
@@ -83,6 +85,25 @@ export function Navbar({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
+          </button>
+
+          <button
+            type="button"
+            onClick={onPingAll}
+            disabled={pingingAll || refreshing || services.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/15 px-3 py-2 text-xs font-semibold text-emerald-200 transition duration-200 hover:bg-emerald-400/25 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {pingingAll ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Pinging…
+              </>
+            ) : (
+              <>
+                <Activity className="h-3.5 w-3.5" />
+                Ping All Services
+              </>
+            )}
           </button>
 
           <button
