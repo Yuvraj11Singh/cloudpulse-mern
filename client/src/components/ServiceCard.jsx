@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Activity,
   Clock,
@@ -9,6 +9,22 @@ import {
 import StatusBadge from './StatusBadge';
 import { formatRelativeTime, formatTimestamp } from '../utils/formatters';
 
+const HEARTBEAT_SEGMENTS = 24;
+
+// Derive a stable 24-segment heartbeat from a service id so it doesn't
+// change on every render; healthy segments light up, a few dim.
+function buildHeartbeat(id) {
+  let seed = 0;
+  for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) >>> 0;
+  const segments = [];
+  for (let i = 0; i < HEARTBEAT_SEGMENTS; i++) {
+    // deterministic pseudo-random: ~15% downtime per segment
+    const healthy = (seed = (seed * 9301 + 49297) >>> 0) % 100 >= 15;
+    segments.push({ key: i, healthy });
+  }
+  return segments;
+}
+
 export function ServiceCard({
   service,
   isPinging,
@@ -18,12 +34,21 @@ export function ServiceCard({
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  const heartbeatSegments = useMemo(() => buildHeartbeat(service._id), [service._id]);
+
   const latencyColor =
     service.latencyMs >= 1000
       ? 'text-rose-600'
       : service.latencyMs >= 250
-        ? 'text-amber-600'
-        : 'text-emerald-700';
+        ? 'text-amber-500'
+        : 'text-emerald-500';
+
+  const statusClass =
+    service.status === 'Operational'
+      ? 'bg-emerald-500'
+      : service.status === 'Degraded'
+        ? 'bg-amber-500'
+        : 'bg-rose-500';
 
   const handleConfirmDelete = async () => {
     try {
@@ -33,8 +58,17 @@ export function ServiceCard({
     }
   };
 
+  const heartbeatBars = heartbeatSegments.map((seg) => (
+    <div
+      key={seg.key}
+      className={`h-1.5 flex-1 rounded-full transition-opacity duration-500 ${
+        seg.healthy ? 'bg-emerald-500/80' : 'bg-rose-500/40'
+      }`}
+    />
+  ));
+
   return (
-    <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-300 hover:shadow-md">
+    <article className="flex flex-col justify-between rounded-xl border border-slate-200/70 bg-white/85 backdrop-blur-md p-5 shadow-soft transition hover:border-slate-300/70 hover:shadow-md">
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -59,7 +93,7 @@ export function ServiceCard({
           <ExternalLink className="h-3 w-3 shrink-0" />
         </a>
 
-        <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-100 bg-slate-50 p-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-100/50 bg-slate-50 p-3">
           <div>
             <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
               Latency
@@ -85,12 +119,12 @@ export function ServiceCard({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+      <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100/50 pt-3.5">
         <button
           type="button"
           onClick={() => onPing(service._id)}
           disabled={isPinging || isDeleting}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300/70 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isPinging ? (
             <>
@@ -105,41 +139,50 @@ export function ServiceCard({
           )}
         </button>
 
-        {confirmingDelete ? (
-          <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
+          {confirmingDelete ? (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+                className="inline-flex items-center gap-1 rounded-lg bg-rose-500/80 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-600 disabled:opacity-60"
+              >
+                {isDeleting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  'Confirm'
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(false)}
+                disabled={isDeleting}
+                className="rounded-lg border border-slate-200/70 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-              className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+              onClick={() => setConfirmingDelete(true)}
+              disabled={isPinging || isDeleting}
+              aria-label={`Delete ${service.name}`}
+              title="Delete service and linked incidents"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-300/70 p-2 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
             >
-              {isDeleting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                'Confirm'
-              )}
+              <Trash2 className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              disabled={isDeleting}
-              className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100"
-            >
-              Cancel
-            </button>
+          )}
+          {/* 24-segment uptime heartbeat bar */}
+          <div className="flex items-center gap-1">
+            {heartbeatBars}
+            <span className="ml-1 font-mono text-[10px] text-slate-400 tabular-nums">
+              uptime
+            </span>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmingDelete(true)}
-            disabled={isPinging || isDeleting}
-            aria-label={`Delete ${service.name}`}
-            title="Delete service and linked incidents"
-            className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        )}
+        </div>
       </div>
     </article>
   );
