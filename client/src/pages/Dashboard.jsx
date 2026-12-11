@@ -21,6 +21,7 @@ import ServiceDetailDrawer from '../components/ServiceDetailDrawer';
 import AddServiceModal from '../components/AddServiceModal';
 import IncidentRow from '../components/IncidentRow';
 import ReportIncidentModal from '../components/ReportIncidentModal';
+import CopilotAssistant from '../components/CopilotAssistant';
 import { useCloudPulseData } from '../hooks/useCloudPulseData';
 
 const ENV_FILTERS = ['All', 'Production', 'Staging', 'Development'];
@@ -61,6 +62,7 @@ export function Dashboard() {
   } = useCloudPulseData();
 
   const [activeTab, setActiveTab] = useState('overview');
+  const [tourHighlightTab, setTourHighlightTab] = useState(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [envFilter, setEnvFilter] = useState('All');
   const [incidentFilter, setIncidentFilter] = useState('All');
@@ -138,6 +140,35 @@ export function Dashboard() {
     };
   }, [incidents]);
 
+  const metrics = useMemo(() => {
+    const totalServices = services.length;
+    const operationalCount = services.filter((s) => s.status === 'Operational').length;
+    const degradedCount = services.filter((s) => s.status === 'Degraded').length;
+    const outageCount = services.filter((s) => s.status === 'Outage').length;
+    const uptimePct =
+      totalServices > 0
+        ? `${((operationalCount / totalServices) * 100).toFixed(1)}%`
+        : '—';
+    const avgLatency =
+      totalServices > 0
+        ? Math.round(
+            services.reduce((sum, svc) => sum + (Number(svc.latencyMs) || 0), 0) /
+              totalServices
+          )
+        : null;
+
+    return {
+      totalServices,
+      operationalCount,
+      degradedCount,
+      outageCount,
+      activeIncidents: incidentCounts.Open,
+      resolvedIncidents: incidentCounts.Resolved,
+      uptimePct,
+      avgLatency,
+    };
+  }, [services, incidentCounts]);
+
   const handleSearchChange = (val) => {
     setSearchQuery(val);
     if (val.trim() && activeTab === 'overview') {
@@ -150,6 +181,7 @@ export function Dashboard() {
       <Sidebar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
+        tourHighlightTab={tourHighlightTab}
         services={services}
         incidents={incidents}
         agentLogs={agentLogs}
@@ -207,7 +239,13 @@ export function Dashboard() {
 
           {/* OVERVIEW TAB */}
           {activeTab === 'overview' && (
-            <div className="space-y-6">
+            <div
+              className={`space-y-6 rounded-2xl transition-all duration-500 ${
+                tourHighlightTab === 'overview'
+                  ? 'ring-2 ring-emerald-500/50 ring-offset-4 ring-offset-[#F8FAFC]'
+                  : ''
+              }`}
+            >
               <MetricsBar
                 services={services}
                 incidents={incidents}
@@ -319,7 +357,14 @@ export function Dashboard() {
 
           {/* SERVICES TAB */}
           {activeTab === 'services' && (
-            <section aria-labelledby="service-health-heading" className="space-y-4">
+            <section
+              aria-labelledby="service-health-heading"
+              className={`space-y-4 rounded-2xl transition-all duration-500 ${
+                tourHighlightTab === 'services'
+                  ? 'ring-2 ring-emerald-500/50 ring-offset-4 ring-offset-[#F8FAFC]'
+                  : ''
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                   role="tablist"
@@ -412,7 +457,14 @@ export function Dashboard() {
 
           {/* INCIDENTS TAB */}
           {activeTab === 'incidents' && (
-            <section aria-labelledby="incident-board-heading" className="space-y-4">
+            <section
+              aria-labelledby="incident-board-heading"
+              className={`space-y-4 rounded-2xl transition-all duration-500 ${
+                tourHighlightTab === 'incidents'
+                  ? 'ring-2 ring-emerald-500/50 ring-offset-4 ring-offset-[#F8FAFC]'
+                  : ''
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div
                   role="tablist"
@@ -501,17 +553,25 @@ export function Dashboard() {
 
           {/* AI SRE AGENT TAB */}
           {activeTab === 'agent' && (
-            <SreAgentPanel
-              services={services}
-              incidents={incidents}
-              agentLogs={agentLogs}
-              runningAutopilot={runningAutopilot}
-              remediatingId={remediatingId}
-              autoHealMode={autoHealMode}
-              backendError={backendError}
-              onToggleAutoHeal={setAutoHealMode}
-              onRunAutopilot={triggerAutopilot}
-            />
+            <div
+              className={`rounded-2xl transition-all duration-500 ${
+                tourHighlightTab === 'agent'
+                  ? 'ring-2 ring-emerald-500/50 ring-offset-4 ring-offset-[#F8FAFC]'
+                  : ''
+              }`}
+            >
+              <SreAgentPanel
+                services={services}
+                incidents={incidents}
+                agentLogs={agentLogs}
+                runningAutopilot={runningAutopilot}
+                remediatingId={remediatingId}
+                autoHealMode={autoHealMode}
+                backendError={backendError}
+                onToggleAutoHeal={setAutoHealMode}
+                onRunAutopilot={triggerAutopilot}
+              />
+            </div>
           )}
         </main>
       </div>
@@ -520,7 +580,7 @@ export function Dashboard() {
       {notifications.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-4 right-4 z-40 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
+          className="fixed bottom-20 right-5 z-40 flex w-full max-w-sm flex-col gap-2 px-4 sm:px-0"
         >
           {notifications.map((note) => (
             <div
@@ -574,6 +634,18 @@ export function Dashboard() {
         services={services}
         onClose={() => setIsReportIncidentOpen(false)}
         onSubmit={reportIncident}
+      />
+
+      <CopilotAssistant
+        services={services}
+        incidents={incidents}
+        agentLogs={agentLogs}
+        metrics={metrics}
+        onSelectTab={setActiveTab}
+        onSelectService={setSelectedServiceId}
+        onPingAll={pingAll}
+        onRunAutopilot={triggerAutopilot}
+        onTourStepChange={setTourHighlightTab}
       />
     </div>
   );

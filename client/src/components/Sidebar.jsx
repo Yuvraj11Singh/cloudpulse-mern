@@ -47,6 +47,7 @@ function deriveSystemSummary(services, backendError) {
 export function Sidebar({
   activeTab,
   onSelectTab,
+  tourHighlightTab = null,
   services = [],
   incidents = [],
   agentLogs = [],
@@ -153,16 +154,21 @@ export function Sidebar({
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
+            const isSpotlighted = tourHighlightTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-semibold transition-all duration-500 ${
                   active
                     ? 'bg-slate-900 text-white shadow-soft'
                     : 'text-slate-600 hover:bg-slate-100/80 hover:text-slate-900'
+                } ${
+                  isSpotlighted
+                    ? 'ring-2 ring-emerald-500/50 ring-offset-1'
+                    : ''
                 }`}
               >
                 <span className="flex items-center gap-2.5">
