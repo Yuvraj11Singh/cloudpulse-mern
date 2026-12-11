@@ -12,6 +12,7 @@ import Navbar from '../components/Navbar';
 import MetricsBar from '../components/MetricsBar';
 import SearchInput from '../components/SearchInput';
 import ServiceCard from '../components/ServiceCard';
+import ServiceDetailDrawer from '../components/ServiceDetailDrawer';
 import AddServiceModal from '../components/AddServiceModal';
 import IncidentRow from '../components/IncidentRow';
 import ReportIncidentModal from '../components/ReportIncidentModal';
@@ -26,6 +27,7 @@ export function Dashboard() {
     incidents,
     loading,
     refreshing,
+    pingingAll,
     autoSync,
     setAutoSync,
     backendError,
@@ -35,6 +37,7 @@ export function Dashboard() {
     updatingIncidentIds,
     dismissNotification,
     refreshAll,
+    pingAll,
     registerService,
     runHealthCheck,
     removeService,
@@ -47,6 +50,14 @@ export function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddServiceOpen, setIsAddServiceOpen] = useState(false);
   const [isReportIncidentOpen, setIsReportIncidentOpen] = useState(false);
+  const [selectedServiceId, setSelectedServiceId] = useState(null);
+
+  // Derive from the live list so the drawer stays current after pings;
+  // a deleted service simply resolves to null and the drawer closes.
+  const selectedService = useMemo(
+    () => services.find((s) => s._id === selectedServiceId) || null,
+    [services, selectedServiceId],
+  );
 
   const filteredServices = useMemo(() => {
     let result = services;
@@ -100,9 +111,11 @@ export function Dashboard() {
         services={services}
         backendError={backendError}
         refreshing={refreshing}
+        pingingAll={pingingAll}
         autoSync={autoSync}
         onAutoSyncChange={setAutoSync}
         onRefresh={refreshAll}
+        onPingAll={pingAll}
         onOpenAddService={() => setIsAddServiceOpen(true)}
         onOpenReportIncident={() => setIsReportIncidentOpen(true)}
       />
@@ -254,6 +267,7 @@ export function Dashboard() {
                   isDeleting={deletingIds.has(service._id)}
                   onPing={runHealthCheck}
                   onDelete={removeService}
+                  onSelect={(svc) => setSelectedServiceId(svc._id)}
                 />
               ))}
             </div>
@@ -398,6 +412,17 @@ export function Dashboard() {
           ))}
         </div>
       )}
+
+      <ServiceDetailDrawer
+        service={selectedService}
+        incidents={incidents}
+        isOpen={Boolean(selectedService)}
+        onClose={() => setSelectedServiceId(null)}
+        onPing={runHealthCheck}
+        isPinging={
+          selectedService ? pingingIds.has(selectedService._id) : false
+        }
+      />
 
       <AddServiceModal
         isOpen={isAddServiceOpen}
