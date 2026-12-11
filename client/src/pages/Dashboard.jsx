@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import Navbar from '../components/Navbar';
 import MetricsBar from '../components/MetricsBar';
+import SearchInput from '../components/SearchInput';
 import ServiceCard from '../components/ServiceCard';
 import AddServiceModal from '../components/AddServiceModal';
 import IncidentRow from '../components/IncidentRow';
@@ -41,13 +42,25 @@ export function Dashboard() {
 
   const [envFilter, setEnvFilter] = useState('All');
   const [incidentFilter, setIncidentFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   const [isAddServiceOpen, setIsAddServiceOpen] = useState(false);
   const [isReportIncidentOpen, setIsReportIncidentOpen] = useState(false);
 
   const filteredServices = useMemo(() => {
-    if (envFilter === 'All') return services;
-    return services.filter((svc) => svc.environment === envFilter);
-  }, [services, envFilter]);
+    let result = services;
+    if (envFilter !== 'All') {
+      result = result.filter((svc) => svc.environment === envFilter);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      result = result.filter(
+        (svc) =>
+          svc.name.toLowerCase().includes(q) ||
+          svc.endpointUrl.toLowerCase().includes(q)
+      );
+    }
+    return result;
+  }, [services, envFilter, searchQuery]);
 
   const filteredIncidents = useMemo(() => {
     if (incidentFilter === 'Open') {
@@ -137,10 +150,16 @@ export function Dashboard() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <SearchInput
+                value={searchQuery}
+                onSearch={setSearchQuery}
+                onClear={() => setSearchQuery('')}
+                placeholder="Search services, URLs..."
+              />
               <div
                 role="tablist"
                 aria-label="Filter services by environment"
-                className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm"
+                className="inline-flex rounded-lg border border-slate-200/70 bg-white/85 backdrop-blur-md p-1 shadow-soft"
               >
                 {ENV_FILTERS.map((env) => {
                   const active = envFilter === env;
