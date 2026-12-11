@@ -8,24 +8,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { formatRelativeTime, formatTimestamp } from '../utils/formatters';
-
-const HEARTBEAT_SEGMENTS = 24;
-
-// Derive a stable 24-segment heartbeat from a service id + status so it
-// doesn't change on every render, but reflects current health:
-// Operational = all healthy, Degraded = mostly healthy, Outage = mostly down.
-function buildHeartbeat(id, status) {
-  let seed = 0;
-  for (let i = 0; i < id.length; i++) seed = (seed * 31 + id.charCodeAt(i)) >>> 0;
-  const healthyRate =
-    status === 'Operational' ? 100 : status === 'Degraded' ? 75 : 35;
-  const segments = [];
-  for (let i = 0; i < HEARTBEAT_SEGMENTS; i++) {
-    const healthy = (seed = (seed * 9301 + 49297) >>> 0) % 100 < healthyRate;
-    segments.push({ key: i, healthy });
-  }
-  return segments;
-}
+import { buildHeartbeat, uptimePct as calcUptimePct } from '../utils/heartbeat';
 
 export function ServiceCard({
   service,
@@ -71,9 +54,7 @@ export function ServiceCard({
       }`}
     />
   ));
-  const uptimePct = Math.round(
-    (heartbeatSegments.filter((s) => s.healthy).length / HEARTBEAT_SEGMENTS) * 100,
-  );
+  const uptimePct = calcUptimePct(heartbeatSegments);
 
   return (
     <article className="group flex flex-col justify-between rounded-xl border border-slate-200/70 bg-white/85 p-5 shadow-soft backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/70 hover:shadow-md sm:p-6">
