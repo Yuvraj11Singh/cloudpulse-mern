@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
+  ChevronRight,
   Clock,
   ExternalLink,
   Loader2,
@@ -16,6 +17,7 @@ export function ServiceCard({
   isDeleting,
   onPing,
   onDelete,
+  onSelect,
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -39,6 +41,16 @@ export function ServiceCard({
     }
   };
 
+  const stop = (e) => e.stopPropagation();
+
+  const handleCardKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    // Ignore key events originating from inner controls (links/buttons).
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    onSelect?.(service);
+  };
+
   const segmentClass =
     service.status === 'Operational'
       ? 'bg-emerald-400/80'
@@ -57,7 +69,14 @@ export function ServiceCard({
   const uptimePct = calcUptimePct(heartbeatSegments);
 
   return (
-    <article className="group flex flex-col justify-between rounded-xl border border-slate-200/70 bg-white/85 p-5 shadow-soft backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/70 hover:shadow-md sm:p-6">
+    <article
+      role="button"
+      tabIndex={0}
+      aria-label={`View details for ${service.name}`}
+      onClick={() => onSelect?.(service)}
+      onKeyDown={handleCardKeyDown}
+      className="group flex cursor-pointer flex-col justify-between rounded-xl border border-slate-200/70 bg-white/85 p-5 shadow-soft backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:border-slate-300/70 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/40 sm:p-6"
+    >
       <div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -69,6 +88,13 @@ export function ServiceCard({
               {service.name}
             </h3>
           </div>
+          <span
+            aria-hidden="true"
+            className="mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-full border border-slate-200/70 bg-white/70 px-2 py-1 text-[10px] font-semibold text-slate-400 opacity-0 shadow-soft backdrop-blur-md transition duration-200 group-hover:opacity-100"
+          >
+            Details
+            <ChevronRight className="h-3 w-3" />
+          </span>
         </div>
 
         <a
@@ -76,6 +102,7 @@ export function ServiceCard({
           target="_blank"
           rel="noreferrer"
           title={service.endpointUrl}
+          onClick={stop}
           className="mt-1.5 inline-flex max-w-full items-center gap-1 font-mono text-xs text-slate-500 hover:text-slate-800"
         >
           <span className="truncate">{service.endpointUrl}</span>
@@ -111,7 +138,10 @@ export function ServiceCard({
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100/50 pt-3.5">
         <button
           type="button"
-          onClick={() => onPing(service._id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPing(service._id);
+          }}
           disabled={isPinging || isDeleting}
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300/70 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -133,7 +163,10 @@ export function ServiceCard({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={handleConfirmDelete}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleConfirmDelete();
+                }}
                 disabled={isDeleting}
                 className="inline-flex items-center gap-1 rounded-lg bg-rose-500/80 px-2.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-60"
               >
@@ -145,7 +178,10 @@ export function ServiceCard({
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmingDelete(false)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmingDelete(false);
+                }}
                 disabled={isDeleting}
                 className="rounded-lg border border-slate-200/70 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
               >
@@ -155,7 +191,10 @@ export function ServiceCard({
           ) : (
             <button
               type="button"
-              onClick={() => setConfirmingDelete(true)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmingDelete(true);
+              }}
               disabled={isPinging || isDeleting}
               aria-label={`Delete ${service.name}`}
               title="Delete service and linked incidents"
