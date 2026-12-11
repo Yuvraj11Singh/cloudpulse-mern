@@ -1,0 +1,192 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createIncident,
+  createService,
+  deleteService,
+  fetchIncidents,
+  fetchServices,
+  pingService,
+  setApiErrorListener,
+  updateIncidentStatus,
+} from '../api/client';
+
+/**
+ * Custom hook managing CloudPulse services, incidents, mutations, and live refresh.
+ */
+export function useCloudPulseData() {
+  const [services, setServices] = useState([]);
+  const [incidents, setIncidents] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [backendError, setBackendError] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [pingingIds, setPingingIds] = useState(() => new Set());
+  const [deletingIds, setDeletingIds] = useState(() => new Set());
+  const [updatingIncidentIds, setUpdatingIncidentIds] = useState(() => new Set());
+  const notificationIdRef = useRef(0);
+
+  const pushNotification = useCallback((type, message) => {
+    const id = ++notificationIdRef.current;
+    setNotifications((prev) => [...prev.slice(-3), { id, type, message }]);
+    setTimeout(() => {
+      setNotifications((prev) => prev.filter((item) => item.id !== id));
+    }, 5000);
+  }, []);
+
+  const dismissNotification = useCallback((id) => {
+    setNotifications((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  useEffect(() => {
+    setApiErrorListener(({ message, isNetworkError }) => {
+      if (isNetworkError) {
+        setBackendError(message);
+      }
+      pushNotification('error', message);
+    });
+    return () => setApiErrorListener(null);
+  }, [pushNotification]);
+
+  const loadData = useCallback(async ({ isInitial = false } = {}) => {
+    if (isInitial) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+
+    try {
+      const [servicesData, incidentsData] = await Promise.all([
+        fetchServices(),
+        fetchIncidents(),
+      ]);
+      setServices(servicesData);
+      setIncidents(incidentsData);
+      setBackendError(null);
+    } catch (err) {
+      if (err.isNetworkError) {
+        setBackendError(err.message);
+      }
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData({ isInitial: true });
+  }, [loadData]);
+
+  const registerService = useCallback(
+    async (payload) => {
+      const created = await createService(payload);
+      await loadData();
+      pushNotification('success', `Registered "${created.name}" for monitoring.`);
+      return created;
+    },
+    [loadData, pushNotification]
+  );
+
+  const runHealthCheck = useCallback(
+    async (serviceId) => {
+      setPingingIds((prev) => new Set(prev).add(serviceId));
+      try {
+        const result = await pingService(serviceId);
+        await loadData();
+        const pingStatus = result?.ping?.status || 'Checked';
+        const latency = result?.ping?.latencyMs;
+        pushNotification(
+          pingStatus === 'Outage' ? 'error' : 'success',
+          `Health check completed: ${pingStatus} (${latency} ms)`
+        );
+        return result;
+      } finally {
+        setPingingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(serviceId);
+          return next;
+        });
+      }
+    },
+    [loadData, pushNotification]
+  );
+
+  const removeService = useCallback(
+    async (serviceId) => {
+      setDeletingIds((prev) => new Set(prev).add(serviceId));
+      try {
+        const result = await deleteService(serviceId);
+        await loadData();
+        const deletedCount = result?.deletedIncidentsCount ?? 0;
+        pushNotification(
+          'success',
+          deletedCount > 0
+            ? `Deleted service and ${deletedCount} linked incident(s).`
+            : 'Service deleted.'
+        );
+      } finally {
+        setDeletingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(serviceId);
+          return next;
+        });
+      }
+    },
+    [loadData, pushNotification]
+  );
+
+  const reportIncident = useCallback(
+    async (payload) => {
+      const result = await createIncident(payload);
+      await loadData();
+      pushNotification(
+        'success',
+        `Incident reported. Service status: ${result?.serviceStatus || 'Updated'}.`
+      );
+      return result;
+    },
+    [loadData, pushNotification]
+  );
+
+  const changeIncidentStatus = useCallback(
+    async (incidentId, status) => {
+      setUpdatingIncidentIds((prev) => new Set(prev).add(incidentId));
+      try {
+        const result = await updateIncidentStatus(incidentId, status);
+        await loadData();
+        pushNotification(
+          'success',
+          status === 'Resolved'
+            ? `Incident resolved. Linked service is now ${result?.serviceStatus || 'updated'}.`
+            : `Incident status updated to ${status}.`
+        );
+        return result;
+      } finally {
+        setUpdatingIncidentIds((prev) => {
+          const next = new Set(prev);
+          next.delete(incidentId);
+          return next;
+        });
+      }
+    },
+    [loadData, pushNotification]
+  );
+
+  return {
+    services,
+    incidents,
+    loading,
+    refreshing,
+    backendError,
+    notifications,
+    pingingIds,
+    deletingIds,
+    updatingIncidentIds,
+    dismissNotification,
+    refreshAll: () => loadData({ isInitial: false }),
+    registerService,
+    runHealthCheck,
+    removeService,
+    reportIncident,
+    changeIncidentStatus,
+  };
+}

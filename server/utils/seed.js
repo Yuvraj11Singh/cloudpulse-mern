@@ -1,14 +1,28 @@
 const path = require('path');
-const mongoose = require('mongoose');
 const dotenv = require('dotenv');
-const connectDB = require('../config/db');
+const { connectDB, disconnectDB } = require('../config/db');
 const Service = require('../models/Service');
 const Incident = require('../models/Incident');
 
-dotenv.config({ path: path.resolve(__dirname, '../.env') });
-
-const seedDatabase = async () => {
-  await connectDB();
+/**
+ * Seeds 5 cloud services and 6 incidents.
+ * When force is false, only seeds if both collections are currently empty.
+ * @param {{ force?: boolean }} [options]
+ */
+const seedDatabase = async ({ force = false } = {}) => {
+  if (!force) {
+    const [existingServices, existingIncidents] = await Promise.all([
+      Service.countDocuments(),
+      Incident.countDocuments(),
+    ]);
+    if (existingServices > 0 || existingIncidents > 0) {
+      return {
+        seeded: false,
+        servicesCount: existingServices,
+        incidentsCount: existingIncidents,
+      };
+    }
+  }
 
   await Incident.deleteMany({});
   await Service.deleteMany({});
@@ -121,15 +135,30 @@ const seedDatabase = async () => {
   console.log(
     `Seeded ${services.length} services and ${incidents.length} incidents successfully.`
   );
+
+  return {
+    seeded: true,
+    servicesCount: services.length,
+    incidentsCount: incidents.length,
+  };
 };
 
-seedDatabase()
-  .then(async () => {
-    await mongoose.connection.close();
-    process.exit(0);
-  })
-  .catch(async (err) => {
-    console.error('Database seed failed:', err);
-    await mongoose.connection.close();
-    process.exit(1);
-  });
+if (require.main === module) {
+  dotenv.config({ path: path.resolve(__dirname, '../.env') });
+
+  connectDB()
+    .then(() => seedDatabase({ force: true }))
+    .then(async () => {
+      await disconnectDB();
+      process.exit(0);
+    })
+    .catch(async (err) => {
+      console.error('Database seed failed:', err);
+      await disconnectDB().catch(() => {});
+      process.exit(1);
+    });
+}
+
+module.exports = {
+  seedDatabase,
+};
