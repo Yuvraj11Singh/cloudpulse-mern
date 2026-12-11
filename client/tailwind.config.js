@@ -4,7 +4,7 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'Plus Jakarta Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         mono: [
           'JetBrains Mono',
           'ui-monospace',
@@ -14,6 +14,13 @@ export default {
           'Consolas',
           'monospace',
         ],
+      },
+      colors: {
+        mist: '#F6F8FA',
+        'deep-slate': '#182232',
+      },
+      boxShadow: {
+        soft: '0 2px 12px -2px rgba(15, 23, 42, 0.05)',
       },
     },
   },
