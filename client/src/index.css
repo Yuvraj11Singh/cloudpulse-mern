@@ -6,12 +6,8 @@
   body {
     font-family: Inter, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    background-color: #f6f8fa;
-    background-image:
-      radial-gradient(circle at 25% 0%, rgba(226, 240, 255, 0.55) 0%, transparent 55%),
-      radial-gradient(circle at 80% 10%, rgba(220, 232, 245, 0.45) 0%, transparent 50%),
-      radial-gradient(ellipse 80% 50% at 50% -20%, #eef4fb 0%, #e6edf5 100%);
-    background-attachment: fixed;
+    background-color: #f8fafc;
+    color: #0f172a;
   }
 
   ::selection {
@@ -21,6 +17,6 @@
 
 @layer utilities {
   .card-soft {
-    @apply rounded-xl border border-slate-200/70 bg-white/85 shadow-soft backdrop-blur-md;
+    @apply rounded-xl border border-[#E2E8F0] bg-white shadow-soft;
   }
 }

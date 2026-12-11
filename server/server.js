@@ -5,6 +5,7 @@ const { connectDB, disconnectDB } = require('./config/db');
 const { seedDatabase } = require('./utils/seed');
 const serviceRoutes = require('./routes/serviceRoutes');
 const incidentRoutes = require('./routes/incidentRoutes');
+const agentRoutes = require('./routes/agentRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 dotenv.config();
@@ -33,6 +34,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/services', serviceRoutes);
 app.use('/api/incidents', incidentRoutes);
+app.use('/api/agent', agentRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

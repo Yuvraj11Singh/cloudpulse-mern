@@ -3,6 +3,32 @@ const mongoose = require('mongoose');
 const INCIDENT_SEVERITIES = ['Low', 'Medium', 'High', 'Critical'];
 const INCIDENT_STATUSES = ['Investigating', 'Identified', 'Monitoring', 'Resolved'];
 
+const postMortemSchema = new mongoose.Schema(
+  {
+    rootCause: {
+      type: String,
+      trim: true,
+    },
+    impactSummary: {
+      type: String,
+      trim: true,
+    },
+    remediationSteps: {
+      type: [String],
+      default: [],
+    },
+    preventionAction: {
+      type: String,
+      trim: true,
+    },
+    generatedAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  { _id: false }
+);
+
 const incidentSchema = new mongoose.Schema(
   {
     serviceId: {
@@ -42,6 +68,10 @@ const incidentSchema = new mongoose.Schema(
     resolvedAt: {
       type: Date,
       default: null,
+    },
+    postMortem: {
+      type: postMortemSchema,
+      default: undefined,
     },
   },
   {

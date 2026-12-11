@@ -44,6 +44,11 @@ apiClient.interceptors.response.use(
   }
 );
 
+export async function fetchHealth() {
+  const { data } = await apiClient.get('/health');
+  return data;
+}
+
 export async function fetchServices() {
   const { data } = await apiClient.get('/services');
   return data.data || [];
@@ -81,6 +86,21 @@ export async function createIncident(payload) {
 
 export async function updateIncidentStatus(id, status) {
   const { data } = await apiClient.patch(`/incidents/${id}/status`, { status });
+  return data;
+}
+
+export async function getAgentLogs() {
+  const { data } = await apiClient.get('/agent/logs');
+  return data.data || [];
+}
+
+export async function runAgentAutopilot() {
+  const { data } = await apiClient.post('/agent/autopilot');
+  return data;
+}
+
+export async function remediateIncident(incidentId) {
+  const { data } = await apiClient.post(`/agent/remediate/${incidentId}`);
   return data;
 }
 

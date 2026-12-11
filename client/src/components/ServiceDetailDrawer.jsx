@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
+import PostMortemCard from './PostMortemCard';
 import { formatRelativeTime, formatTimestamp } from '../utils/formatters';
 import { buildHeartbeat, uptimePct } from '../utils/heartbeat';
 
@@ -356,6 +357,9 @@ export function ServiceDetailDrawer({
                           </span>
                         )}
                       </p>
+                      {incident.status === 'Resolved' && incident.postMortem && (
+                        <PostMortemCard postMortem={incident.postMortem} compact />
+                      )}
                     </div>
                   </li>
                 ))}

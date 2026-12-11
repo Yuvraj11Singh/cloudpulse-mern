@@ -1,32 +1,8 @@
 const Incident = require('../models/Incident');
 const Service = require('../models/Service');
 const { AppError, asyncHandler } = require('../middleware/errorHandler');
-
-const OUTAGE_SEVERITIES = new Set(['High', 'Critical']);
-
-/**
- * Derives the target Service status from all non-resolved incidents linked to it.
- * Restores the service to Operational when no open incidents remain.
- */
-async function syncServiceStatusFromOpenIncidents(serviceId) {
-  const openIncidents = await Incident.find({
-    serviceId,
-    status: { $ne: 'Resolved' },
-  }).select('severity');
-
-  let targetStatus = 'Operational';
-  if (openIncidents.some((inc) => OUTAGE_SEVERITIES.has(inc.severity))) {
-    targetStatus = 'Outage';
-  } else if (openIncidents.length > 0) {
-    targetStatus = 'Degraded';
-  }
-
-  return Service.findByIdAndUpdate(
-    serviceId,
-    { status: targetStatus },
-    { new: true }
-  );
-}
+const { syncServiceStatusFromOpenIncidents } = require('../utils/serviceHealth');
+const { generatePostMortem } = require('../utils/sreAgent');
 
 /**
  * GET /api/incidents
@@ -62,14 +38,22 @@ const createIncident = asyncHandler(async (req, res) => {
   }
 
   const initialStatus = status || 'Investigating';
-  const incident = await Incident.create({
+  const resolvedAt = initialStatus === 'Resolved' ? new Date() : null;
+
+  const incident = new Incident({
     serviceId,
     title: title.trim(),
     description: typeof description === 'string' ? description.trim() : '',
     severity,
     status: initialStatus,
-    resolvedAt: initialStatus === 'Resolved' ? new Date() : null,
+    resolvedAt,
   });
+
+  if (initialStatus === 'Resolved') {
+    incident.postMortem = generatePostMortem(incident, service, { resolvedAt });
+  }
+
+  await incident.save();
 
   const updatedService = await syncServiceStatusFromOpenIncidents(serviceId);
   await incident.populate('serviceId', 'name endpointUrl environment status');
@@ -83,7 +67,8 @@ const createIncident = asyncHandler(async (req, res) => {
 
 /**
  * PATCH /api/incidents/:id/status
- * Updates incident status, sets/clears resolvedAt, and restores Service status when resolved.
+ * Updates incident status, sets/clears resolvedAt, generates postMortem on Resolved,
+ * and restores Service status when no other open incidents remain.
  */
 const updateIncidentStatus = asyncHandler(async (req, res) => {
   const { status } = req.body;
@@ -94,7 +79,19 @@ const updateIncidentStatus = asyncHandler(async (req, res) => {
   }
 
   incident.status = status;
-  incident.resolvedAt = status === 'Resolved' ? new Date() : null;
+  if (status === 'Resolved') {
+    const resolvedAt = incident.resolvedAt || new Date();
+    incident.resolvedAt = resolvedAt;
+    if (!incident.postMortem || !incident.postMortem.generatedAt) {
+      const linkedService = await Service.findById(incident.serviceId);
+      incident.postMortem = generatePostMortem(incident, linkedService, {
+        resolvedAt,
+      });
+    }
+  } else {
+    incident.resolvedAt = null;
+  }
+
   await incident.save();
 
   const updatedService = await syncServiceStatusFromOpenIncidents(incident.serviceId);
@@ -111,4 +108,5 @@ module.exports = {
   getIncidents,
   createIncident,
   updateIncidentStatus,
+  syncServiceStatusFromOpenIncidents,
 };

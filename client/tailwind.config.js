@@ -17,11 +17,12 @@ export default {
         ],
       },
       colors: {
-        mist: '#F6F8FA',
+        canvas: '#F8FAFC',
+        border: '#E2E8F0',
         'deep-slate': '#182232',
       },
       boxShadow: {
-        soft: '0 2px 12px -2px rgba(15, 23, 42, 0.05)',
+        soft: '0 1px 3px rgba(15, 23, 42, 0.04)',
       },
     },
   },

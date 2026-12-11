@@ -76,7 +76,7 @@ export function MetricsBar({ services, incidents, loading }) {
         return (
           <div
             key={card.label}
-            className="rounded-xl border border-slate-200/50 bg-white/80 backdrop-blur-md p-4 shadow-soft transition hover:border-slate-300/70"
+            className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-soft transition hover:border-slate-300"
           >
             <div className="flex items-start justify-between gap-3">
               <div>

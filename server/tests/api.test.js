@@ -2,7 +2,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 
 // Always run against mongodb-memory-server, regardless of a local .env.
-delete process.env.MONGODB_URI;
+process.env.MONGODB_URI = '';
 
 const { startServer } = require('../server');
 const { disconnectDB } = require('../config/db');
@@ -219,4 +219,148 @@ test('(d) incident degrades service; resolving all restores Operational', async 
   assert.ok(res2.body.data.resolvedAt);
   assert.equal(res2.body.serviceStatus, 'Operational');
   assert.equal((await getService(service._id)).status, 'Operational');
+});
+
+test('(e) resolving an incident automatically generates a structured postMortem', async () => {
+  const createdSvc = await req('POST', '/api/services', {
+    name: 'PostMortem Test Gateway',
+    endpointUrl: 'https://pm.example.com/health',
+    environment: 'Production',
+  });
+  assert.equal(createdSvc.status, 201);
+
+  const createdInc = await req('POST', '/api/incidents', {
+    serviceId: createdSvc.body.data._id,
+    title: 'Elevated upstream connection pool timeouts',
+    description: 'Worker pool saturated under burst traffic.',
+    severity: 'High',
+  });
+  assert.equal(createdInc.status, 201);
+  assert.equal(createdInc.body.data.postMortem, undefined);
+
+  const resolved = await req(
+    'PATCH',
+    `/api/incidents/${createdInc.body.data._id}/status`,
+    { status: 'Resolved' }
+  );
+  assert.equal(resolved.status, 200);
+  assert.equal(resolved.body.data.status, 'Resolved');
+
+  const pm = resolved.body.data.postMortem;
+  assert.ok(pm, 'postMortem should be populated on resolution');
+  assert.ok(typeof pm.rootCause === 'string' && pm.rootCause.length > 10);
+  assert.ok(typeof pm.impactSummary === 'string' && pm.impactSummary.length > 10);
+  assert.ok(Array.isArray(pm.remediationSteps) && pm.remediationSteps.length >= 4);
+  assert.ok(typeof pm.preventionAction === 'string' && pm.preventionAction.length > 10);
+  assert.ok(pm.generatedAt);
+});
+
+test('(f) POST /api/agent/remediate/:incidentId runs 4-phase runbook and resolves service', async () => {
+  const badId = await req('POST', '/api/agent/remediate/not-an-object-id');
+  assert.equal(badId.status, 400);
+
+  const missingId = await req(
+    'POST',
+    '/api/agent/remediate/507f1f77bcf86cd799439011'
+  );
+  assert.equal(missingId.status, 404);
+
+  const svcRes = await req('POST', '/api/services', {
+    name: 'Checkout Core Service',
+    endpointUrl: 'https://checkout.example.com/health',
+    environment: 'Production',
+  });
+  assert.equal(svcRes.status, 201);
+  const serviceId = svcRes.body.data._id;
+
+  const incRes = await req('POST', '/api/incidents', {
+    serviceId,
+    title: 'Critical 503 outage in EU cluster',
+    description: 'Upstream containers crashing on memory spike.',
+    severity: 'Critical',
+  });
+  assert.equal(incRes.status, 201);
+  assert.equal(incRes.body.serviceStatus, 'Outage');
+
+  const remediate = await req(
+    'POST',
+    `/api/agent/remediate/${incRes.body.data._id}`
+  );
+  assert.equal(remediate.status, 200);
+  assert.equal(remediate.body.success, true);
+  assert.equal(remediate.body.serviceStatus, 'Operational');
+  assert.equal(remediate.body.incident.status, 'Resolved');
+  assert.ok(remediate.body.incident.resolvedAt);
+  assert.ok(remediate.body.incident.postMortem?.generatedAt);
+
+  const { action } = remediate.body;
+  assert.ok(action.runId);
+  assert.equal(action.trigger, 'manual_incident');
+  assert.equal(action.outcome, 'Resolved');
+  assert.ok(action.runbookExecuted);
+  assert.deepEqual(
+    action.steps.map((s) => s.phase),
+    ['Inspect', 'Diagnose', 'Remediate', 'Verify']
+  );
+  assert.ok(action.afterLatencyMs >= 18 && action.afterLatencyMs <= 65);
+
+  const updatedSvc = await getService(serviceId);
+  assert.equal(updatedSvc.status, 'Operational');
+  assert.equal(updatedSvc.latencyMs, action.afterLatencyMs);
+});
+
+test('(g) POST /api/agent/autopilot and GET /api/agent/logs remediate all unhealthy services', async () => {
+  const sweep = await req('POST', '/api/agent/autopilot');
+  assert.equal(sweep.status, 200);
+  assert.equal(sweep.body.success, true);
+  assert.ok(sweep.body.remediatedCount >= 1);
+  assert.ok(Array.isArray(sweep.body.actions));
+  assert.equal(sweep.body.actions.length, sweep.body.remediatedCount);
+  assert.ok(typeof sweep.body.summary === 'string' && sweep.body.summary.length > 0);
+
+  for (const action of sweep.body.actions) {
+    assert.equal(action.trigger, 'autopilot');
+    assert.equal(action.outcome, 'Resolved');
+    assert.deepEqual(
+      action.steps.map((s) => s.phase),
+      ['Inspect', 'Diagnose', 'Remediate', 'Verify']
+    );
+    assert.ok(action.afterLatencyMs >= 18 && action.afterLatencyMs <= 65);
+  }
+
+  // Every service should now be Operational and every incident Resolved with postMortem
+  const servicesAfter = await req('GET', '/api/services');
+  assert.ok(servicesAfter.body.data.every((s) => s.status === 'Operational'));
+
+  const incidentsAfter = await req('GET', '/api/incidents');
+  for (const inc of incidentsAfter.body.data) {
+    assert.equal(inc.status, 'Resolved');
+    if (inc.postMortem) {
+      assert.ok(inc.postMortem.rootCause);
+    }
+  }
+
+  // Subsequent autopilot sweep should find nothing left to remediate
+  const secondSweep = await req('POST', '/api/agent/autopilot');
+  assert.equal(secondSweep.status, 200);
+  assert.equal(secondSweep.body.remediatedCount, 0);
+  assert.equal(secondSweep.body.actions.length, 0);
+
+  // Agent logs should be returned newest-first with populated refs
+  const logs = await req('GET', '/api/agent/logs');
+  assert.equal(logs.status, 200);
+  assert.equal(logs.body.success, true);
+  assert.ok(logs.body.data.length >= 2);
+  for (let i = 0; i < logs.body.data.length; i += 1) {
+    const entry = logs.body.data[i];
+    assert.ok(entry.serviceId && entry.serviceId.name);
+    if (entry.incidentId) {
+      assert.ok(entry.incidentId.title);
+    }
+    if (i > 0) {
+      assert.ok(
+        new Date(logs.body.data[i - 1].createdAt) >= new Date(entry.createdAt)
+      );
+    }
+  }
 });

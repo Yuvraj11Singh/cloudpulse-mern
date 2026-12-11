@@ -3,32 +3,42 @@ import {
   createIncident,
   createService,
   deleteService,
+  fetchHealth,
   fetchIncidents,
   fetchServices,
+  getAgentLogs,
   pingAllServices as pingAllServicesRequest,
   pingService,
+  remediateIncident,
+  runAgentAutopilot,
   setApiErrorListener,
   updateIncidentStatus,
 } from '../api/client';
 
 /**
- * Custom hook managing CloudPulse services, incidents, mutations, and live refresh.
+ * Custom hook managing CloudPulse services, incidents, SRE agent runs, and live refresh.
  * Auto-sync polls every `autoSyncMs` while `autoSync` is enabled (default 15s),
  * pausing while the tab is hidden so a quiet background tab makes no requests.
  */
 export function useCloudPulseData(autoSyncMs = 15000) {
   const [services, setServices] = useState([]);
   const [incidents, setIncidents] = useState([]);
+  const [agentLogs, setAgentLogs] = useState([]);
+  const [databaseMode, setDatabaseMode] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [backendError, setBackendError] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [autoSync, setAutoSync] = useState(true);
+  const [autoHealMode, setAutoHealMode] = useState(false);
   const [pingingAll, setPingingAll] = useState(false);
+  const [runningAutopilot, setRunningAutopilot] = useState(false);
+  const [remediatingId, setRemediatingId] = useState(null);
   const [pingingIds, setPingingIds] = useState(() => new Set());
   const [deletingIds, setDeletingIds] = useState(() => new Set());
   const [updatingIncidentIds, setUpdatingIncidentIds] = useState(() => new Set());
   const notificationIdRef = useRef(0);
+  const autopilotLockRef = useRef(false);
 
   const pushNotification = useCallback((type, message) => {
     const id = ++notificationIdRef.current;
@@ -60,12 +70,18 @@ export function useCloudPulseData(autoSyncMs = 15000) {
     }
 
     try {
-      const [servicesData, incidentsData] = await Promise.all([
+      const [servicesData, incidentsData, logsData, healthData] = await Promise.all([
         fetchServices(),
         fetchIncidents(),
+        getAgentLogs(),
+        fetchHealth().catch(() => null),
       ]);
       setServices(servicesData);
       setIncidents(incidentsData);
+      setAgentLogs(logsData);
+      if (healthData?.databaseMode) {
+        setDatabaseMode(healthData.databaseMode);
+      }
       setBackendError(null);
     } catch (err) {
       if (err.isNetworkError) {
@@ -90,6 +106,71 @@ export function useCloudPulseData(autoSyncMs = 15000) {
     }, autoSyncMs);
     return () => clearInterval(id);
   }, [autoSync, autoSyncMs, loadData]);
+
+  const triggerAutopilot = useCallback(async () => {
+    if (autopilotLockRef.current) return null;
+    autopilotLockRef.current = true;
+    setRunningAutopilot(true);
+
+    try {
+      const result = await runAgentAutopilot();
+      await loadData();
+      pushNotification(
+        'success',
+        result?.summary ||
+          `SRE Autopilot completed (${result?.remediatedCount ?? 0} action(s)).`
+      );
+      return result;
+    } finally {
+      autopilotLockRef.current = false;
+      setRunningAutopilot(false);
+    }
+  }, [loadData, pushNotification]);
+
+  const triggerIncidentRemediation = useCallback(
+    async (incidentId) => {
+      setRemediatingId(incidentId);
+      try {
+        const result = await remediateIncident(incidentId);
+        await loadData();
+        const action = result?.action;
+        const latencyDelta = action
+          ? ` (${action.beforeLatencyMs}ms → ${action.afterLatencyMs}ms)`
+          : '';
+        pushNotification(
+          'success',
+          `SRE Agent resolved incident${latencyDelta}. Service status: ${result?.serviceStatus || 'Operational'}.`
+        );
+        return result;
+      } finally {
+        setRemediatingId(null);
+      }
+    },
+    [loadData, pushNotification]
+  );
+
+  // Auto-Heal Mode: automatically runs SRE Autopilot whenever unhealthy services are detected.
+  useEffect(() => {
+    if (!autoHealMode || loading || backendError || autopilotLockRef.current) {
+      return;
+    }
+
+    const hasUnhealthyService = services.some(
+      (svc) => svc.status === 'Outage' || svc.status === 'Degraded'
+    );
+    const hasOpenIncident = incidents.some((inc) => inc.status !== 'Resolved');
+
+    if (hasUnhealthyService || hasOpenIncident) {
+      triggerAutopilot().catch(() => {});
+    }
+  }, [
+    autoHealMode,
+    loading,
+    backendError,
+    services,
+    incidents,
+    triggerAutopilot,
+  ]);
 
   const pingAll = useCallback(async () => {
     setPingingAll(true);
@@ -210,11 +291,17 @@ export function useCloudPulseData(autoSyncMs = 15000) {
   return {
     services,
     incidents,
+    agentLogs,
+    databaseMode,
     loading,
     refreshing,
     autoSync,
     setAutoSync,
+    autoHealMode,
+    setAutoHealMode,
     pingingAll,
+    runningAutopilot,
+    remediatingId,
     backendError,
     notifications,
     pingingIds,
@@ -223,6 +310,8 @@ export function useCloudPulseData(autoSyncMs = 15000) {
     dismissNotification,
     refreshAll: () => loadData({ isInitial: false }),
     pingAll,
+    triggerAutopilot,
+    triggerIncidentRemediation,
     registerService,
     runHealthCheck,
     removeService,
