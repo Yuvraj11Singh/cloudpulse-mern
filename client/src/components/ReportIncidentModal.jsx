@@ -73,20 +73,20 @@ export function ReportIncidentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-incident-title"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200/70 bg-white/90 shadow-soft backdrop-blur-md">
+        <div className="flex items-center justify-between border-b border-slate-200/60 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-rose-50 p-2 text-rose-600">
+            <div className="rounded-lg bg-rose-50/80 p-2 text-rose-600">
               <AlertTriangle className="h-4 w-4" />
             </div>
             <h2
               id="report-incident-title"
-              className="text-base font-semibold text-slate-900"
+              className="text-base font-semibold text-slate-800"
             >
               Report Incident
             </h2>
@@ -103,7 +103,7 @@ export function ReportIncidentModal({
 
         <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5" noValidate>
           {validationError && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+            <div className="rounded-lg border border-rose-200 bg-rose-50/80 px-3.5 py-2.5 text-xs font-medium text-rose-700">
               {validationError}
             </div>
           )}
@@ -119,7 +119,7 @@ export function ReportIncidentModal({
               id="incident-service"
               value={serviceId}
               onChange={(e) => setServiceId(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              className="mt-1.5 w-full rounded-lg border border-slate-200/70 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20"
             >
               {services.map((svc) => (
                 <option key={svc._id} value={svc._id}>
@@ -142,7 +142,7 @@ export function ReportIncidentModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Elevated 502 responses from upstream gateway"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              className="mt-1.5 w-full rounded-lg border border-slate-200/70 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20"
             />
           </div>
 
@@ -158,7 +158,7 @@ export function ReportIncidentModal({
                 id="incident-severity"
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                className="mt-1.5 w-full rounded-lg border border-slate-200/70 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20"
               >
                 {SEVERITIES.map((sev) => (
                   <option key={sev} value={sev}>
@@ -182,7 +182,7 @@ export function ReportIncidentModal({
                 id="incident-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                className="mt-1.5 w-full rounded-lg border border-slate-200/70 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20"
               >
                 {INITIAL_STATUSES.map((st) => (
                   <option key={st} value={st}>
@@ -206,23 +206,23 @@ export function ReportIncidentModal({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Impact scope, failing regions, error rates, or mitigation steps..."
-              className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+              className="mt-1.5 w-full rounded-lg border border-slate-200/70 px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/20"
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200/60 pt-4">
             <button
               type="button"
               onClick={resetAndClose}
               disabled={submitting}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-200/70 bg-white/80 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-white/80"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/90 px-4 py-2 text-xs font-semibold text-white shadow-soft transition duration-200 hover:bg-rose-500 disabled:opacity-60"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Submit Incident

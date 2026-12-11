@@ -26,8 +26,8 @@ export function MetricsBar({ services, incidents, loading }) {
         ? 'Loading telemetry...'
         : `${operationalCount} of ${totalServices} operational`,
       icon: Server,
-      iconClass: 'text-slate-600 bg-slate-100',
-      valueClass: 'text-slate-900',
+      iconClass: 'text-slate-600 bg-slate-50/50 rounded-lg',
+      valueClass: 'text-slate-800',
     },
     {
       label: 'Active Incidents',
@@ -40,9 +40,9 @@ export function MetricsBar({ services, incidents, loading }) {
       icon: AlertCircle,
       iconClass:
         activeIncidents > 0
-          ? 'text-rose-600 bg-rose-50'
-          : 'text-emerald-600 bg-emerald-50',
-      valueClass: activeIncidents > 0 ? 'text-rose-600' : 'text-slate-900',
+          ? 'text-rose-500 bg-rose-50/20 rounded-lg'
+          : 'text-emerald-500 bg-emerald-50/20 rounded-lg',
+      valueClass: activeIncidents > 0 ? 'text-rose-500' : 'text-slate-800',
     },
     {
       label: 'System Uptime',
@@ -51,8 +51,8 @@ export function MetricsBar({ services, incidents, loading }) {
         ? 'Computing availability...'
         : `${operationalCount} healthy endpoints`,
       icon: CheckCircle2,
-      iconClass: 'text-emerald-600 bg-emerald-50',
-      valueClass: 'text-emerald-700',
+      iconClass: 'text-emerald-500 bg-emerald-50/20 rounded-lg',
+      valueClass: 'text-emerald-600',
     },
     {
       label: 'Average Latency',
@@ -61,8 +61,8 @@ export function MetricsBar({ services, incidents, loading }) {
         ? 'Measuring round-trip...'
         : 'Mean response across endpoints',
       icon: Gauge,
-      iconClass: 'text-indigo-600 bg-indigo-50',
-      valueClass: 'text-slate-900',
+      iconClass: 'text-indigo-500 bg-indigo-50/20 rounded-lg',
+      valueClass: 'text-slate-800',
     },
   ];
 
@@ -76,21 +76,21 @@ export function MetricsBar({ services, incidents, loading }) {
         return (
           <div
             key={card.label}
-            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-300"
+            className="rounded-xl border border-slate-200/50 bg-white/80 backdrop-blur-md p-4 shadow-soft transition hover:border-slate-300/70"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {card.label}
                 </p>
                 <p
-                  className={`mt-2 font-mono text-2xl font-bold tabular-nums tracking-tight ${card.valueClass}`}
+                  className={`mt-2 font-mono text-xl font-bold tabular-nums tracking-tight ${card.valueClass}`}
                 >
                   {card.value}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">{card.subtext}</p>
+                <p className="mt-1 text-xs text-slate-400">{card.subtext}</p>
               </div>
-              <div className={`rounded-lg p-2.5 ${card.iconClass}`}>
+              <div className={`rounded-lg p-2 ${card.iconClass}`}>
                 <Icon className="h-5 w-5" />
               </div>
             </div>

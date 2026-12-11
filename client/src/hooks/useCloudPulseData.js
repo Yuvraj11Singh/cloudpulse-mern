@@ -12,14 +12,17 @@ import {
 
 /**
  * Custom hook managing CloudPulse services, incidents, mutations, and live refresh.
+ * Auto-sync polls every `autoSyncMs` while `autoSync` is enabled (default 15s),
+ * pausing while the tab is hidden so a quiet background tab makes no requests.
  */
-export function useCloudPulseData() {
+export function useCloudPulseData(autoSyncMs = 15000) {
   const [services, setServices] = useState([]);
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [backendError, setBackendError] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [autoSync, setAutoSync] = useState(true);
   const [pingingIds, setPingingIds] = useState(() => new Set());
   const [deletingIds, setDeletingIds] = useState(() => new Set());
   const [updatingIncidentIds, setUpdatingIncidentIds] = useState(() => new Set());
@@ -75,6 +78,16 @@ export function useCloudPulseData() {
   useEffect(() => {
     loadData({ isInitial: true });
   }, [loadData]);
+
+  // Live polling: gentle 15s auto-sync, skipped while the tab is hidden.
+  useEffect(() => {
+    if (!autoSync) return undefined;
+    const id = setInterval(() => {
+      if (document.visibilityState === 'hidden') return;
+      loadData({ isInitial: false });
+    }, autoSyncMs);
+    return () => clearInterval(id);
+  }, [autoSync, autoSyncMs, loadData]);
 
   const registerService = useCallback(
     async (payload) => {
@@ -176,6 +189,8 @@ export function useCloudPulseData() {
     incidents,
     loading,
     refreshing,
+    autoSync,
+    setAutoSync,
     backendError,
     notifications,
     pingingIds,

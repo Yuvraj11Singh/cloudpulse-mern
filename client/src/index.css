@@ -4,9 +4,23 @@
 
 @layer base {
   body {
+    font-family: Inter, 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    background-color: #F6F8FA;
-    background-image: radial-gradient(ellipse 80% 50% at 50% -20%, #f0f7ff 0%, #e0e8f0 100%);
+    background-color: #f6f8fa;
+    background-image:
+      radial-gradient(circle at 25% 0%, rgba(226, 240, 255, 0.55) 0%, transparent 55%),
+      radial-gradient(circle at 80% 10%, rgba(220, 232, 245, 0.45) 0%, transparent 50%),
+      radial-gradient(ellipse 80% 50% at 50% -20%, #eef4fb 0%, #e6edf5 100%);
     background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgba(16, 185, 129, 0.18);
+  }
+}
+
+@layer utilities {
+  .card-soft {
+    @apply rounded-xl border border-slate-200/70 bg-white/85 shadow-soft backdrop-blur-md;
   }
 }
