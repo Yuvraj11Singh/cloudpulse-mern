@@ -37,28 +37,33 @@ app.use('/api/incidents', incidentRoutes);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 5000;
-
-async function startServer() {
+async function startServer({ port } = {}) {
+  const listenPort = port ?? (process.env.PORT || 5000);
   const { mode } = await connectDB();
   app.locals.dbMode = mode;
 
   await seedDatabase({ force: false });
 
-  const server = app.listen(PORT, () => {
-    console.log(`CloudPulse API listening on port ${PORT} (db mode: ${mode})`);
+  const server = app.listen(listenPort, () => {
+    console.log(
+      `CloudPulse API listening on port ${server.address().port} (db mode: ${mode})`
+    );
   });
 
-  const shutdown = async (signal) => {
-    console.log(`${signal} received, shutting down gracefully...`);
-    server.close(async () => {
-      await disconnectDB().catch(() => {});
-      process.exit(0);
-    });
-  };
+  // Graceful shutdown only for real runs — tests boot with an explicit
+  // port and close the server themselves, without signal handlers/exit.
+  if (require.main === module || port === undefined) {
+    const shutdown = async (signal) => {
+      console.log(`${signal} received, shutting down gracefully...`);
+      server.close(async () => {
+        await disconnectDB().catch(() => {});
+        process.exit(0);
+      });
+    };
 
-  process.on('SIGINT', () => shutdown('SIGINT'));
-  process.on('SIGTERM', () => shutdown('SIGTERM'));
+    process.on('SIGINT', () => shutdown('SIGINT'));
+    process.on('SIGTERM', () => shutdown('SIGTERM'));
+  }
 
   return server;
 }

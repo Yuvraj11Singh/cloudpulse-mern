@@ -23,9 +23,14 @@ const validateObjectId = (paramName = 'id') => (req, res, next) => {
 
 /**
  * Validates request body for POST /api/services.
+ * Accepts `url` as an alias for `endpointUrl` and normalizes it onto
+ * `req.body.endpointUrl` so controllers/clients have one canonical field.
+ * `endpointUrl` wins when both are sent.
  */
 const validateCreateService = (req, res, next) => {
-  const { name, endpointUrl, environment, status } = req.body || {};
+  const body = req.body || {};
+  const { name, environment, status } = body;
+  const endpointUrl = body.endpointUrl ?? body.url;
   const errors = [];
 
   if (typeof name !== 'string' || !name.trim()) {
@@ -36,6 +41,8 @@ const validateCreateService = (req, res, next) => {
     errors.push('endpointUrl is required and must be a non-empty string');
   } else if (!isValidHttpUrl(endpointUrl.trim())) {
     errors.push('endpointUrl must be a valid http or https URL');
+  } else if (req.body) {
+    req.body.endpointUrl = endpointUrl.trim();
   }
 
   if (environment !== undefined && !ENVIRONMENTS.includes(environment)) {
