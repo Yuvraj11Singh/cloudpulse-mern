@@ -59,6 +59,11 @@ export async function pingService(id) {
   return data;
 }
 
+export async function pingAllServices() {
+  const { data } = await apiClient.post('/services/ping-all');
+  return data;
+}
+
 export async function deleteService(id) {
   const { data } = await apiClient.delete(`/services/${id}`);
   return data;

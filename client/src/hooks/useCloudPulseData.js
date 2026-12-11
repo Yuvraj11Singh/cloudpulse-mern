@@ -5,6 +5,7 @@ import {
   deleteService,
   fetchIncidents,
   fetchServices,
+  pingAllServices as pingAllServicesRequest,
   pingService,
   setApiErrorListener,
   updateIncidentStatus,
@@ -23,6 +24,7 @@ export function useCloudPulseData(autoSyncMs = 15000) {
   const [backendError, setBackendError] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [autoSync, setAutoSync] = useState(true);
+  const [pingingAll, setPingingAll] = useState(false);
   const [pingingIds, setPingingIds] = useState(() => new Set());
   const [deletingIds, setDeletingIds] = useState(() => new Set());
   const [updatingIncidentIds, setUpdatingIncidentIds] = useState(() => new Set());
@@ -88,6 +90,27 @@ export function useCloudPulseData(autoSyncMs = 15000) {
     }, autoSyncMs);
     return () => clearInterval(id);
   }, [autoSync, autoSyncMs, loadData]);
+
+  const pingAll = useCallback(async () => {
+    setPingingAll(true);
+    try {
+      const result = await pingAllServicesRequest();
+      await loadData();
+      const updated = result?.data || [];
+      const operational = updated.filter((s) => s.status === 'Operational').length;
+      const degraded = updated.filter((s) => s.status === 'Degraded').length;
+      const outage = updated.filter((s) => s.status === 'Outage').length;
+      pushNotification(
+        outage > 0 ? 'error' : 'success',
+        updated.length === 0
+          ? 'No services to check yet.'
+          : `Checked ${updated.length} service${updated.length === 1 ? '' : 's'}: ${operational} operational, ${degraded} degraded, ${outage} outage.`
+      );
+      return result;
+    } finally {
+      setPingingAll(false);
+    }
+  }, [loadData, pushNotification]);
 
   const registerService = useCallback(
     async (payload) => {
@@ -191,6 +214,7 @@ export function useCloudPulseData(autoSyncMs = 15000) {
     refreshing,
     autoSync,
     setAutoSync,
+    pingingAll,
     backendError,
     notifications,
     pingingIds,
@@ -198,6 +222,7 @@ export function useCloudPulseData(autoSyncMs = 15000) {
     updatingIncidentIds,
     dismissNotification,
     refreshAll: () => loadData({ isInitial: false }),
+    pingAll,
     registerService,
     runHealthCheck,
     removeService,
