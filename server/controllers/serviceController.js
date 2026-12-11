@@ -64,6 +64,22 @@ const createService = asyncHandler(async (req, res) => {
 });
 
 /**
+ * Applies a simulated health check to a service document, persists it,
+ * and returns the ping details. Shared by the single and bulk ping paths.
+ */
+async function applySimulatedPing(service) {
+  const { status, latencyMs } = simulateHealthCheck();
+  const checkedAt = new Date();
+
+  service.status = status;
+  service.latencyMs = latencyMs;
+  service.lastCheckedAt = checkedAt;
+  await service.save();
+
+  return { status, latencyMs, checkedAt };
+}
+
+/**
  * POST /api/services/:id/ping
  * Simulates an endpoint health check and updates latencyMs, lastCheckedAt, and status.
  */
@@ -73,22 +89,30 @@ const pingService = asyncHandler(async (req, res) => {
     throw new AppError('Service not found', 404);
   }
 
-  const { status, latencyMs } = simulateHealthCheck();
-  const checkedAt = new Date();
-
-  service.status = status;
-  service.latencyMs = latencyMs;
-  service.lastCheckedAt = checkedAt;
-  await service.save();
+  const ping = await applySimulatedPing(service);
 
   res.json({
     success: true,
     data: service,
-    ping: {
-      status,
-      latencyMs,
-      checkedAt,
-    },
+    ping,
+  });
+});
+
+/**
+ * POST /api/services/ping-all
+ * Runs a simulated health check on every registered service concurrently
+ * and returns the full updated service list (same order as GET /).
+ */
+const pingAllServices = asyncHandler(async (req, res) => {
+  const services = await Service.find({}).sort({ createdAt: -1 });
+
+  await Promise.all(services.map((service) => applySimulatedPing(service)));
+
+  res.json({
+    success: true,
+    count: services.length,
+    data: services,
+    checkedAt: new Date(),
   });
 });
 
@@ -117,5 +141,6 @@ module.exports = {
   getServices,
   createService,
   pingService,
+  pingAllServices,
   deleteService,
 };
