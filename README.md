@@ -9,6 +9,7 @@
 ## Contents
 
 - [Overview & key features](#overview--key-features)
+- [Screenshots](#screenshots)
 - [Architecture & tech stack](#architecture--tech-stack)
 - [Zero-config local setup & testing](#zero-config-local-setup--testing)
 - [REST API reference](#rest-api-reference)
@@ -79,6 +80,36 @@ The **interactive 4-step tour** (chips, welcome card, or say `tour`) walks the w
 | **Calm slate / cool-mist console** | Linear/Stripe-inspired soft-slate aesthetic: `#F8FAFC` canvas, frosted-white cards, hairline borders (`border-[#E2E8F0]`), diffuse shadows, and gentle status tones — sage for *Operational*, honey for *Degraded*, muted rose for *Outage*. Tabular-numeral metrics, smooth hover micro-transitions. |
 | **Zero-config data** | With no `MONGODB_URI` (or an unreachable one) the server falls back to an **in-memory MongoDB** and **auto-seeds 5 services + 6 incidents** on first boot — the dashboard is explorable seconds after `npm run dev` with nothing to install. |
 | **Hardened validation + tests** | Strict request validation throughout (400s with per-field `errors[]`), and a `node --test` integration suite (**7 tests, all passing**) that boots the real server against in-memory MongoDB and proves health/seeding, validation, pinging, the incident lifecycle, post-mortem generation, and both agent endpoints end-to-end. |
+
+---
+
+## Screenshots
+
+### Overview & SLA Telemetry
+
+Fleet KPIs, compact AI SRE Autopilot banner (with **Routine 30s** and **Auto-Heal** switches), side-by-side **Endpoint Latency & SLA Comparison** (`200ms` warning / `500ms` critical thresholds) and **System Health & Incident Breakdown**, plus top unhealthy services.
+
+![CloudPulse Overview & SLA Telemetry](docs/screenshots/overview.png)
+
+### Services Health Grid & 24-Segment Heartbeats
+
+Searchable, environment-filterable microservice grid featuring `4px` status accent bars, HTTP status pills (`200 OK`, `429 SLOW`, `503 ERR`), mini 8-bar latency sparklines, and 24-segment **24h Uptime** heartbeat bars.
+
+![CloudPulse Services Health Grid & 24-Segment Heartbeats](docs/screenshots/services.png)
+
+### Incident Management & AI Post-Mortems
+
+Severity-striped incident rows (`Critical`, `High`, `Medium`, `Low`) with inline status transitions, 1-click **AI Auto-Heal** triage on open incidents, and expandable **AI Post-Mortem** write-ups on resolved incidents.
+
+![CloudPulse Incident Management & AI Post-Mortems](docs/screenshots/incidents.png)
+
+### Autonomous SRE Agent & CloudPulse AI Guide
+
+Dedicated **Autonomous SRE Agent** console showing **Routine Auto-Maintenance**, **Auto-Heal Mode**, latency recovery pills, and expandable 4-phase runbook traces (`Inspect → Diagnose → Remediate → Verify`), alongside the live-telemetry-grounded **CloudPulse AI Guide** (`Cmd/Ctrl + /`).
+
+![CloudPulse Autonomous SRE Agent](docs/screenshots/ai-sre-agent.png)
+
+![CloudPulse AI Guide Copilot](docs/screenshots/ai-guide.png)
 
 ---
 
