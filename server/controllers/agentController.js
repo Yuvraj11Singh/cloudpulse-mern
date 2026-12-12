@@ -31,7 +31,8 @@ const getAgentLogs = asyncHandler(async (req, res) => {
  * Scans all unhealthy services and open incidents and executes autonomous remediation.
  */
 const triggerAutopilot = asyncHandler(async (req, res) => {
-  const result = await runAutopilotSweep();
+  const trigger = req.body?.trigger === 'scheduled' ? 'scheduled' : 'autopilot';
+  const result = await runAutopilotSweep({ trigger });
 
   res.json({
     success: true,

@@ -94,8 +94,8 @@ export async function getAgentLogs() {
   return data.data || [];
 }
 
-export async function runAgentAutopilot() {
-  const { data } = await apiClient.post('/agent/autopilot');
+export async function runAgentAutopilot(trigger = 'autopilot') {
+  const { data } = await apiClient.post('/agent/autopilot', { trigger });
   return data;
 }
 

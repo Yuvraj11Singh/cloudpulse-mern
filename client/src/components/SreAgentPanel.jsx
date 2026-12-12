@@ -36,8 +36,10 @@ export function SreAutopilotBanner({
   agentLogs = [],
   runningAutopilot,
   autoHealMode,
+  routineMaintenance,
   backendError,
   onToggleAutoHeal,
+  onToggleRoutineMaintenance,
   onRunAutopilot,
   onOpenAgentTab,
 }) {
@@ -86,6 +88,28 @@ export function SreAutopilotBanner({
       </div>
 
       <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5">
+          <span className="text-[11px] font-medium text-slate-600">
+            Routine 30s
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={routineMaintenance}
+            aria-label="Toggle Routine Auto-Maintenance"
+            onClick={() => onToggleRoutineMaintenance?.(!routineMaintenance)}
+            className={`relative inline-flex h-4 w-8 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 ${
+              routineMaintenance ? 'bg-emerald-500' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-3 w-3 transform rounded-full bg-white shadow transition-transform duration-200 ${
+                routineMaintenance ? 'translate-x-4' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </div>
+
         <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5">
           <span className="text-[11px] font-medium text-slate-600">
             Auto-Heal
@@ -150,8 +174,10 @@ export function SreAgentPanel({
   runningAutopilot,
   remediatingId,
   autoHealMode,
+  routineMaintenance,
   backendError,
   onToggleAutoHeal,
+  onToggleRoutineMaintenance,
   onRunAutopilot,
 }) {
   // Collapsed by default: only expands when user clicks a run row.
@@ -235,6 +261,28 @@ export function SreAgentPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5 rounded-lg border border-slate-700/80 bg-slate-800/80 px-3 py-1.5">
+            <span className="text-xs font-medium text-slate-200">
+              Routine Auto-Maintenance
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={routineMaintenance}
+              aria-label="Toggle Routine Auto-Maintenance"
+              onClick={() => onToggleRoutineMaintenance?.(!routineMaintenance)}
+              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                routineMaintenance ? 'bg-emerald-500' : 'bg-slate-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform duration-200 ${
+                  routineMaintenance ? 'translate-x-4' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
           <div className="flex items-center gap-2.5 rounded-lg border border-slate-700/80 bg-slate-800/80 px-3 py-1.5">
             <span className="text-xs font-medium text-slate-200">
               Auto-Heal Mode

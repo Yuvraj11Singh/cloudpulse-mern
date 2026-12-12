@@ -1,7 +1,7 @@
 /**
- * Zero-config, live-data-grounded intelligence engine for the CloudPulse AI Copilot.
- * Matches user intent against live services, incidents, agentLogs, and metrics,
- * returning structured guidance plus optional UI navigation or async actions.
+ * Zero-config, live-data-grounded intelligence & action parser for CloudPulse AI Guide.
+ * Supports natural-language service registration, incident reporting/resolution,
+ * service deep-dives, fleet telemetry summaries, and 4-step tour guidance.
  */
 
 export const TOUR_STEPS = [
@@ -43,10 +43,10 @@ export const TOUR_STEPS = [
     tab: 'agent',
     title: 'AI SRE Agent — 4-Phase Autonomous Runbooks',
     description:
-      'Trigger an organization-wide Autopilot sweep or enable Auto-Heal Mode to automatically remediate Degraded/Outage services whenever detected.',
+      'Trigger an organization-wide Autopilot sweep or enable Routine 30s Auto-Maintenance / Auto-Heal Mode to automatically remediate Degraded/Outage services.',
     lookFor: [
       'Click any Agent Execution Log row to expand its Inspect → Diagnose → Remediate → Verify trace',
-      'Observe live before/after latency recovery pills (e.g. 1840ms → 34ms)',
+      'Check the header Notification Bell for live background maintenance completions',
     ],
   },
 ];
@@ -56,43 +56,155 @@ function findMentionedService(queryLower, services) {
   return sorted.find((svc) => queryLower.includes(svc.name.toLowerCase())) || null;
 }
 
+function parseRegisterServiceCommand(text) {
+  const isRegisterIntent =
+    /^(?:register|add|create)\s+(?:a\s+)?(?:new\s+)?(?:micro)?service\b/i.test(
+      text
+    );
+  if (!isRegisterIntent) return null;
+
+  const urlMatch = text.match(/https?:\/\/[^\s,]+/i);
+  if (!urlMatch) {
+    return {
+      error:
+        'Please include a valid `http://` or `https://` URL, e.g. `Register service Billing API at https://billing.cloudpulse.internal/health`.',
+    };
+  }
+
+  const endpointUrl = urlMatch[0].replace(/[.)]+$/, '');
+  const envMatch = text.match(/\b(production|staging|development)\b/i);
+  const environment = envMatch
+    ? envMatch[1].charAt(0).toUpperCase() + envMatch[1].slice(1).toLowerCase()
+    : 'Production';
+
+  const beforeUrl = text.slice(0, urlMatch.index).trim();
+  const name = beforeUrl
+    .replace(/^(?:register|add|create)\s+(?:a\s+)?(?:new\s+)?(?:micro)?service\s+/i, '')
+    .replace(/\s+(?:at|on|url|endpoint)\s*$/i, '')
+    .replace(/^["']|["']$/g, '')
+    .trim();
+
+  if (!name) {
+    return {
+      error:
+        'Please include a service name before the URL, e.g. `Register service Billing API at https://billing.cloudpulse.internal/health`.',
+    };
+  }
+
+  return { name, endpointUrl, environment };
+}
+
+function parseReportIncidentCommand(text, services) {
+  const isReportIntent =
+    /^(?:report|create|open|log)\s+(?:(?:low|medium|high|critical)\s+)?incident\b/i.test(
+      text
+    );
+  if (!isReportIntent) return null;
+
+  const sevMatch = text.match(/\b(critical|high|medium|low)\b/i);
+  const severity = sevMatch
+    ? sevMatch[1].charAt(0).toUpperCase() + sevMatch[1].slice(1).toLowerCase()
+    : 'High';
+
+  const service = findMentionedService(text.toLowerCase(), services);
+  if (!service) {
+    const names = services.slice(0, 4).map((s) => s.name).join(', ');
+    return {
+      error: `Could not match a registered service name. Try specifying one of: ${names || 'a registered service'}.`,
+    };
+  }
+
+  const colonSplit = text.split(':');
+  let title = '';
+  if (colonSplit.length > 1) {
+    title = colonSplit.slice(1).join(':').trim();
+  } else {
+    const idx = text.toLowerCase().indexOf(service.name.toLowerCase());
+    const afterSvc = text.slice(idx + service.name.length).trim();
+    title = afterSvc.replace(/^[-–—:,]\s*/, '').trim();
+  }
+
+  if (!title) {
+    title = `${severity} disruption detected on ${service.name}`;
+  }
+
+  return {
+    service,
+    severity,
+    title,
+  };
+}
+
 export function buildCopilotPlan(rawInput, { services, incidents, agentLogs, metrics }) {
   const text = (rawInput || '').trim();
   const q = text.toLowerCase();
 
-  // 1. Named service inspection
-  const matchedService = findMentionedService(q, services);
-  if (matchedService) {
-    const linkedOpen = incidents.filter(
-      (i) =>
-        (i.serviceId?._id || i.serviceId) === matchedService._id &&
-        i.status !== 'Resolved'
-    );
-    const linkedResolved = incidents.filter(
-      (i) =>
-        (i.serviceId?._id || i.serviceId) === matchedService._id &&
-        i.status === 'Resolved'
-    );
+  // 1. Register new service via chat
+  const registerParsed = parseRegisterServiceCommand(text);
+  if (registerParsed) {
+    if (registerParsed.error) {
+      return {
+        navigateTab: null,
+        openServiceId: null,
+        asyncCommand: null,
+        reply: registerParsed.error,
+      };
+    }
     return {
-      navigateTab: null,
-      openServiceId: matchedService._id,
-      asyncCommand: null,
-      reply:
-        `Opened **${matchedService.name}** (${matchedService.environment}) in the detail drawer.\n` +
-        `• Status: **${matchedService.status}** · Latency: **${matchedService.latencyMs ?? 0}ms**\n` +
-        `• Endpoint: \`${matchedService.endpointUrl}\`\n` +
-        `• Linked Incidents: **${linkedOpen.length} open**, ${linkedResolved.length} resolved` +
-        (linkedOpen.length > 0
-          ? ` (active: "${linkedOpen[0].title}")`
-          : '.'),
-      suggestedChips: [
-        linkedOpen.length > 0 ? 'Run a live Autopilot sweep' : 'Summarize current fleet health',
-        'Show me the Services grid',
-      ],
+      navigateTab: 'services',
+      openServiceId: null,
+      asyncCommand: 'registerService',
+      commandPayload: registerParsed,
+      reply: `Registering **${registerParsed.name}** (${registerParsed.environment}) at \`${registerParsed.endpointUrl}\`...`,
     };
   }
 
-  // 2. Run live Autopilot sweep
+  // 2. Resolve all open incidents via chat
+  if (
+    /\bresolve\s+all\b|\bclose\s+all\b/.test(q) &&
+    /\bincident/.test(q)
+  ) {
+    return {
+      navigateTab: 'incidents',
+      openServiceId: null,
+      asyncCommand: 'resolveAllIncidents',
+      reply: 'Resolving all open incidents and generating AI Post-Mortems...',
+    };
+  }
+
+  // 3. Report incident via chat
+  const reportParsed = parseReportIncidentCommand(text, services);
+  if (reportParsed) {
+    if (reportParsed.error) {
+      return {
+        navigateTab: null,
+        openServiceId: null,
+        asyncCommand: null,
+        reply: reportParsed.error,
+      };
+    }
+    return {
+      navigateTab: 'incidents',
+      openServiceId: null,
+      asyncCommand: 'reportIncident',
+      commandPayload: reportParsed,
+      reply: `Reporting **${reportParsed.severity}** incident on **${reportParsed.service.name}**: "${reportParsed.title}"...`,
+    };
+  }
+
+  // 4. Named service deep dive
+  const matchedService = findMentionedService(q, services);
+  if (matchedService) {
+    return {
+      navigateTab: null,
+      openServiceId: null,
+      asyncCommand: null,
+      deepDiveServiceId: matchedService._id,
+      reply: `Live telemetry snapshot for **${matchedService.name}**:`,
+    };
+  }
+
+  // 5. Run live Autopilot sweep
   if (
     /\bautopilot\b|\bsweep\b|\bauto[- ]?heal\b|\bremediate all\b|\bfix all\b/.test(q) &&
     !/how does|explain|what is/.test(q)
@@ -102,22 +214,20 @@ export function buildCopilotPlan(rawInput, { services, incidents, agentLogs, met
       openServiceId: null,
       asyncCommand: 'autopilot',
       reply: 'Triggering a live **SRE Autopilot** sweep across all unhealthy services and open incidents...',
-      suggestedChips: ['Summarize current fleet health', 'Open Incident Board & Post-Mortems'],
     };
   }
 
-  // 3. Ping all services
+  // 6. Ping all services
   if (/\bping all\b|\bcheck all\b|\bhealth check all\b|\bprobe all\b/.test(q)) {
     return {
       navigateTab: 'services',
       openServiceId: null,
       asyncCommand: 'pingAll',
       reply: `Running simulated health probes across all **${services.length}** registered services...`,
-      suggestedChips: ['Summarize current fleet health', 'Run a live Autopilot sweep'],
     };
   }
 
-  // 4. How does the AI SRE Agent work?
+  // 7. How does the AI SRE Agent work?
   if (/\bsre\b|\bagent\b|\brunbook\b|\bhow does\b/.test(q)) {
     const latest = agentLogs[0];
     const latestSummary = latest
@@ -132,11 +242,10 @@ export function buildCopilotPlan(rawInput, { services, incidents, agentLogs, met
         `• **Symptom Matching:** Routes high latency (>500ms) to *Connection Pool Rotation & Cache Warm-Up*, Outages/Critical alerts to *Traffic Drain & Container Restart*, and Staging/Dev slowdowns to *Shard Rebalance & Index Compaction*.\n` +
         `• **4-Phase Execution:** Every run executes \`Inspect → Diagnose → Remediate → Verify\`, restores healthy latency (18–65ms), generates an incident **Post-Mortem**, and logs an \`AgentAction\` record.` +
         latestSummary,
-      suggestedChips: ['Run a live Autopilot sweep', 'Open Incident Board & Post-Mortems'],
     };
   }
 
-  // 5. Open Incident Board & Post-Mortems
+  // 8. Open Incident Board & Post-Mortems
   if (/\bincident|\bpost[- ]?mortem|\bresolved\b|\broot cause\b/.test(q)) {
     const openInc = incidents.filter((i) => i.status !== 'Resolved');
     const resolvedWithPm = incidents.filter(
@@ -153,15 +262,11 @@ export function buildCopilotPlan(rawInput, { services, incidents, agentLogs, met
       reply:
         `Opened the **Incidents** board (**${openInc.length} open**, **${incidents.length - openInc.length} resolved**).` +
         openList +
-        `\n• **What to look at:** 4px severity left stripes, **AI Auto-Heal** buttons on open rows, and **View AI Post-Mortem** cards on **${resolvedWithPm.length}** resolved incident(s).`,
-      suggestedChips:
-        openInc.length > 0
-          ? ['Run a live Autopilot sweep', 'Summarize current fleet health']
-          : ['Show me the Services grid', 'How does the AI SRE Agent work?'],
+        `\n• You can also say \`Resolve all open incidents\` or \`Report critical incident on <Service>: <Title>\`. (**${resolvedWithPm.length}** AI Post-Mortems ready.)`,
     };
   }
 
-  // 6. Show Services grid
+  // 9. Show Services grid
   if (/\bservice|\bgrid\b|\bheartbeat\b|\bsparkline\b|\buptime bar\b/.test(q)) {
     const prodCount = services.filter((s) => s.environment === 'Production').length;
     const stagingCount = services.filter((s) => s.environment === 'Staging').length;
@@ -172,24 +277,22 @@ export function buildCopilotPlan(rawInput, { services, incidents, agentLogs, met
       asyncCommand: null,
       reply:
         `Switched to the **Services** grid (**${services.length}** total: ${prodCount} Production, ${stagingCount} Staging, ${devCount} Development).\n` +
-        `• **What to look at:** 4px top status bar, HTTP status pills (\`200 OK\` / \`429 SLOW\` / \`503 ERR\`), 8-bar latency sparklines, and 24-segment **24h Uptime** bars.\n` +
-        `• Tip: Click any card to open its **ServiceDetailDrawer** or ask me *"Inspect <Service Name>"*.`,
-      suggestedChips: ['Summarize current fleet health', 'Open Incident Board & Post-Mortems'],
+        `• Click any service pill below to inspect live telemetry & run actions, or say \`Register service <Name> at <https://...>\`.`,
+      servicePills: services.slice(0, 4).map((s) => s._id),
     };
   }
 
-  // 7. Tour request
+  // 10. Tour request
   if (/\btour\b|\bwalkthrough\b|\bguide me\b/.test(q)) {
     return {
       navigateTab: 'overview',
       openServiceId: null,
       asyncCommand: 'startTour',
       reply: 'Starting the interactive **4-Step Feature Tour** from the Overview dashboard.',
-      suggestedChips: [],
     };
   }
 
-  // 8. Summarize fleet health / Overview / general default
+  // 11. Summarize fleet health / default
   const unhealthy = services.filter(
     (s) => s.status === 'Outage' || s.status === 'Degraded'
   );
@@ -211,17 +314,6 @@ export function buildCopilotPlan(rawInput, { services, incidents, agentLogs, met
       `• **Average Latency:** ${metrics.avgLatency !== null ? `${metrics.avgLatency}ms` : '—'} · **Open Incidents:** ${openIncidents.length}` +
       unhealthyDetails +
       `\n• **SRE Agent Runs:** ${agentLogs.length} recorded.`,
-    suggestedChips:
-      unhealthy.length > 0
-        ? [
-            `Inspect ${unhealthy[0].name}`,
-            'Run a live Autopilot sweep',
-            'Open Incident Board & Post-Mortems',
-          ]
-        : [
-            'Show me the Services grid',
-            'How does the AI SRE Agent work?',
-            'Open Incident Board & Post-Mortems',
-          ],
+    servicePills: (unhealthy.length > 0 ? unhealthy : services).slice(0, 3).map((s) => s._id),
   };
 }

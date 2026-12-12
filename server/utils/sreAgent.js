@@ -371,7 +371,7 @@ async function runIncidentRemediation(incidentId, { trigger = 'manual_incident' 
 /**
  * Scans all Degraded/Outage services and open incidents and remediates them autonomously.
  */
-async function runAutopilotSweep() {
+async function runAutopilotSweep({ trigger = 'autopilot' } = {}) {
   const [unhealthyServices, openIncidents] = await Promise.all([
     Service.find({ status: { $in: ['Degraded', 'Outage'] } }),
     Incident.find({ status: { $ne: 'Resolved' } }),
@@ -415,7 +415,7 @@ async function runAutopilotSweep() {
       service,
       primaryIncident,
       incidentsToResolve: sortedIncidents,
-      trigger: 'autopilot',
+      trigger,
     });
 
     actions.push(action);

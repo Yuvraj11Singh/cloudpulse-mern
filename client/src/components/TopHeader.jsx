@@ -7,6 +7,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import SearchInput from './SearchInput';
+import AgentNotifications from './AgentNotifications';
 
 const TAB_META = {
   overview: {
@@ -37,6 +38,9 @@ export function TopHeader({
   pingingAll,
   onRefresh,
   onPingAll,
+  agentActivities = [],
+  unreadActivitiesCount = 0,
+  onMarkAllActivitiesRead,
   onOpenReportIncident,
   onOpenAddService,
 }) {
@@ -103,6 +107,12 @@ export function TopHeader({
               </>
             )}
           </button>
+
+          <AgentNotifications
+            activities={agentActivities}
+            unreadCount={unreadActivitiesCount}
+            onMarkAllRead={onMarkAllActivitiesRead}
+          />
 
           <button
             type="button"

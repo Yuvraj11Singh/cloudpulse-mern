@@ -34,6 +34,9 @@ export function Dashboard() {
     services,
     incidents,
     agentLogs,
+    agentActivities,
+    unreadActivitiesCount,
+    markAllActivitiesRead,
     databaseMode,
     loading,
     refreshing,
@@ -42,6 +45,8 @@ export function Dashboard() {
     setAutoSync,
     autoHealMode,
     setAutoHealMode,
+    routineMaintenance,
+    setRoutineMaintenance,
     runningAutopilot,
     remediatingId,
     backendError,
@@ -54,6 +59,7 @@ export function Dashboard() {
     pingAll,
     triggerAutopilot,
     triggerIncidentRemediation,
+    resolveAllOpenIncidents,
     registerService,
     runHealthCheck,
     removeService,
@@ -204,6 +210,9 @@ export function Dashboard() {
           pingingAll={pingingAll}
           onRefresh={refreshAll}
           onPingAll={pingAll}
+          agentActivities={agentActivities}
+          unreadActivitiesCount={unreadActivitiesCount}
+          onMarkAllActivitiesRead={markAllActivitiesRead}
           onOpenReportIncident={() => setIsReportIncidentOpen(true)}
           onOpenAddService={() => setIsAddServiceOpen(true)}
         />
@@ -258,9 +267,13 @@ export function Dashboard() {
                 agentLogs={agentLogs}
                 runningAutopilot={runningAutopilot}
                 autoHealMode={autoHealMode}
+                routineMaintenance={routineMaintenance}
                 backendError={backendError}
                 onToggleAutoHeal={setAutoHealMode}
-                onRunAutopilot={triggerAutopilot}
+                onToggleRoutineMaintenance={setRoutineMaintenance}
+                onRunAutopilot={() =>
+                  triggerAutopilot({ trigger: 'autopilot', source: 'manual' })
+                }
                 onOpenAgentTab={() => setActiveTab('agent')}
               />
 
@@ -567,9 +580,13 @@ export function Dashboard() {
                 runningAutopilot={runningAutopilot}
                 remediatingId={remediatingId}
                 autoHealMode={autoHealMode}
+                routineMaintenance={routineMaintenance}
                 backendError={backendError}
                 onToggleAutoHeal={setAutoHealMode}
-                onRunAutopilot={triggerAutopilot}
+                onToggleRoutineMaintenance={setRoutineMaintenance}
+                onRunAutopilot={() =>
+                  triggerAutopilot({ trigger: 'autopilot', source: 'manual' })
+                }
               />
             </div>
           )}
@@ -640,11 +657,17 @@ export function Dashboard() {
         services={services}
         incidents={incidents}
         agentLogs={agentLogs}
+        agentActivities={agentActivities}
         metrics={metrics}
         onSelectTab={setActiveTab}
         onSelectService={setSelectedServiceId}
         onPingAll={pingAll}
+        onPingService={runHealthCheck}
         onRunAutopilot={triggerAutopilot}
+        onRegisterService={registerService}
+        onReportIncident={reportIncident}
+        onRemediateIncident={triggerIncidentRemediation}
+        onResolveAllIncidents={resolveAllOpenIncidents}
         onTourStepChange={setTourHighlightTab}
       />
     </div>
