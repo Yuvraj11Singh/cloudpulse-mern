@@ -91,11 +91,13 @@ Fleet KPIs, compact AI SRE Autopilot banner (with **Routine 30s** and **Auto-Hea
 
 ![CloudPulse Overview & SLA Telemetry](docs/screenshots/overview.png)
 
-### Services Health Grid & 24-Segment Heartbeats
+### Services Health Grid, 24-Segment Heartbeats & Service Drawer
 
-Searchable, environment-filterable microservice grid featuring `4px` status accent bars, HTTP status pills (`200 OK`, `429 SLOW`, `503 ERR`), mini 8-bar latency sparklines, and 24-segment **24h Uptime** heartbeat bars.
+Searchable, environment-filterable microservice grid featuring `4px` status accent bars, HTTP status pills (`200 OK`, `429 SLOW`, `503 ERR`), mini 8-bar latency sparklines, and 24-segment **24h Uptime** heartbeat bars, plus the slide-over **ServiceDetailDrawer** with copyable endpoint URL, uptime history, and resolved AI Post-Mortem timeline.
 
 ![CloudPulse Services Health Grid & 24-Segment Heartbeats](docs/screenshots/services.png)
+
+![CloudPulse Service Detail Drawer & Post-Mortem Timeline](docs/screenshots/service-drawer.png)
 
 ### Incident Management & AI Post-Mortems
 
@@ -103,13 +105,17 @@ Severity-striped incident rows (`Critical`, `High`, `Medium`, `Low`) with inline
 
 ![CloudPulse Incident Management & AI Post-Mortems](docs/screenshots/incidents.png)
 
-### Autonomous SRE Agent & CloudPulse AI Guide
+### Autonomous SRE Agent, Notification Center & CloudPulse AI Guide
 
-Dedicated **Autonomous SRE Agent** console showing **Routine Auto-Maintenance**, **Auto-Heal Mode**, latency recovery pills, and expandable 4-phase runbook traces (`Inspect → Diagnose → Remediate → Verify`), alongside the live-telemetry-grounded **CloudPulse AI Guide** (`Cmd/Ctrl + /`).
+Dedicated **Autonomous SRE Agent** console showing **Routine Auto-Maintenance**, **Auto-Heal Mode**, latency recovery pills, and expandable 4-phase runbook traces (`Inspect → Diagnose → Remediate → Verify`), the **Agent Notification Center** bell listing completed auto-heal runs with `before → after` latency pills, and the **CloudPulse AI Guide** (`Cmd/Ctrl + /`) running live fleet queries and its interactive **4-Step Tour**.
 
-![CloudPulse Autonomous SRE Agent](docs/screenshots/ai-sre-agent.png)
+![CloudPulse Agent Notification Center](docs/screenshots/agent-notifications.png)
 
-![CloudPulse AI Guide Copilot](docs/screenshots/ai-guide.png)
+![CloudPulse Autonomous SRE Agent 4-Step Traces](docs/screenshots/ai-sre-agent-traces.png)
+
+![CloudPulse AI Guide Fleet Summary](docs/screenshots/ai-guide.png)
+
+![CloudPulse AI Guide 4-Step Interactive Tour](docs/screenshots/ai-guide-tour.png)
 
 ---
 
